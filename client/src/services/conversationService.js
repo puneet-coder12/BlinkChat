@@ -20,3 +20,11 @@ export const createConversation =
 
     return response.data;
   };
+
+export const markConversationAsRead = async (conversationId) => {
+  const response = await axiosInstance.patch(
+    `/conversations/${conversationId}/read`
+  );
+
+  return response.data;
+};

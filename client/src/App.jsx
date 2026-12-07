@@ -14,11 +14,33 @@ function App() {
   const { user, loading } = useAuth();
 
   useEffect(() => {
-    socket.on("connect", () => {
-      console.log("Connected:", socket.id);
-    });
+    const handleConnect = () => {
+      console.log("Socket connected:", socket.id);
+    };
 
-    return () => socket.off("connect");
+    const handleDisconnect = (reason) => {
+      console.log("Socket disconnected:", reason);
+    };
+
+    const handleConnectError = (error) => {
+      console.error("Socket connect_error:", error.message);
+    };
+
+    const handleSocketError = (message) => {
+      console.error("Socket error:", message);
+    };
+
+    socket.on("connect", handleConnect);
+    socket.on("disconnect", handleDisconnect);
+    socket.on("connect_error", handleConnectError);
+    socket.on("socket_error", handleSocketError);
+
+    return () => {
+      socket.off("connect", handleConnect);
+      socket.off("disconnect", handleDisconnect);
+      socket.off("connect_error", handleConnectError);
+      socket.off("socket_error", handleSocketError);
+    };
   }, []);
 
   if (loading) {

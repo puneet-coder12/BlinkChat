@@ -38,6 +38,7 @@ export const sendMessage = async (req, res) => {
       encryptedContent,
       encryptedKeys,
       iv,
+      readBy: [req.user._id],
     });
 
     conversation.lastMessage = message._id;
@@ -54,10 +55,14 @@ export const sendMessage = async (req, res) => {
 
     const io = getIO();
 
-io.to(conversationId).emit(
-  "receive_message",
-  populatedMessage
-);
+    io.to(conversationId).emit(
+      "receive_message",
+      populatedMessage
+    );
+
+    conversation.participants.forEach((participantId) => {
+      io.to(participantId.toString()).emit("newMessage", populatedMessage);
+    });
 
     res.status(201).json(populatedMessage);
   } catch (error) {

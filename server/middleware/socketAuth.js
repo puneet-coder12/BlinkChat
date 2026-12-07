@@ -1,12 +1,12 @@
 import jwt from "jsonwebtoken";
-import * as cookie from "cookie";
+import { parseCookie } from "cookie";
 
 import User from "../models/User.js";
 
 const socketAuth = async (socket, next) => {
   try {
     // Parse cookies from the handshake
-    const cookies = cookie.parse(socket.handshake.headers.cookie || "");
+    const cookies = parseCookie(socket.handshake.headers.cookie || "");
 
     const token = cookies.token;
 
@@ -29,6 +29,7 @@ const socketAuth = async (socket, next) => {
 
     next();
   } catch (error) {
+    console.error("Socket auth error:", error.message);
     next(new Error("Unauthorized"));
   }
 };

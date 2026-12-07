@@ -1,10 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import socket from "../socket";
 
 import Sidebar from "../components/Sidebar";
 import ChatWindow from "../components/ChatWindow";
 import { useAuth } from "../context/AuthContext";
-import { getConversations } from "../services/conversationService";
+import {
+  getConversations,
+  markConversationAsRead,
+} from "../services/conversationService";
 import { useNavigate } from "react-router-dom";
 
 function Chat() {
@@ -15,39 +18,155 @@ function Chat() {
   const [onlineUsers, setOnlineUsers] = useState([]);
 
   const [conversations, setConversations] = useState([]);
+  const selectedConversationIdRef = useRef(null);
+  const userIdRef = useRef(null);
+  const conversationIdsRef = useRef(new Set());
+  const processedMessageIdsRef = useRef(new Set());
+  const hasFetchedInitialRef = useRef(false);
 
   useEffect(() => {
-    if (!user) return;
+    conversationIdsRef.current = new Set(conversations.map((c) => c._id));
+  }, [conversations]);
 
-    socket.connect();
+  useEffect(() => {
+    selectedConversationIdRef.current = selectedConversation?._id || null;
+  }, [selectedConversation]);
 
-    return () => {
-      socket.disconnect();
-    };
+  useEffect(() => {
+    userIdRef.current = user?._id || null;
   }, [user]);
 
-  useEffect(() => {
-    socket.on("online_users", (users) => {
-      setOnlineUsers(users);
-    });
-
-    return () => {
-      socket.off("online_users");
-    };
+  const fetchConversations = useCallback(async () => {
+    try {
+      const data = await getConversations();
+      setConversations(data);
+    } catch (err) {
+      console.log(err);
+    }
   }, []);
 
   useEffect(() => {
-    const fetchConversations = async () => {
+    let active = true;
+
+    const loadInitialConversations = async () => {
       try {
         const data = await getConversations();
-        setConversations(data);
+        if (active) {
+          setConversations(data);
+        }
       } catch (err) {
         console.log(err);
       }
     };
 
-    fetchConversations();
+    loadInitialConversations();
+    hasFetchedInitialRef.current = true;
+
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const handleSelectConversation = useCallback((conversation) => {
+    setSelectedConversation(conversation);
+
+    if (!conversation?._id) return;
+
+    setConversations((prev) =>
+      prev.map((c) =>
+        c._id === conversation._id ? { ...c, unreadCount: 0 } : c,
+      ),
+    );
+
+    markConversationAsRead(conversation._id).catch((err) => {
+      console.error("Failed to mark conversation as read:", err);
+    });
+  }, []);
+
+  useEffect(() => {
+    const handleOnlineUsers = (users) => {
+      setOnlineUsers(users);
+    };
+
+    const handleNewMessage = (message) => {
+      const senderId =
+        typeof message.senderId === "string"
+          ? message.senderId
+          : message.senderId?._id;
+      const isFromMe = senderId === userIdRef.current;
+      const isViewingConversation =
+        selectedConversationIdRef.current === message.conversationId;
+
+      if (!isFromMe && isViewingConversation) {
+        markConversationAsRead(message.conversationId).catch((err) => {
+          console.error("Failed to mark active conversation as read:", err);
+        });
+      }
+
+      if (!conversationIdsRef.current.has(message.conversationId)) {
+        fetchConversations();
+        return;
+      }
+
+      setConversations((prev) => {
+        const existingIndex = prev.findIndex(
+          (c) => c._id === message.conversationId,
+        );
+
+        if (existingIndex === -1) {
+          return prev;
+        }
+
+        const existing = prev[existingIndex];
+        let nextUnreadCount = existing.unreadCount || 0;
+
+        if (!isFromMe) {
+          if (isViewingConversation) {
+            nextUnreadCount = 0;
+          } else if (!processedMessageIdsRef.current.has(message._id)) {
+            processedMessageIdsRef.current.add(message._id);
+            nextUnreadCount += 1;
+          }
+        }
+
+        const updatedConversation = {
+          ...existing,
+          lastMessage: message,
+          updatedAt: message.createdAt || new Date().toISOString(),
+          unreadCount: nextUnreadCount,
+        };
+
+        const remaining = prev.filter((c) => c._id !== message.conversationId);
+        return [updatedConversation, ...remaining];
+      });
+    };
+
+    const handleUnreadCountUpdated = ({ conversationId, unreadCount }) => {
+      setConversations((prev) =>
+        prev.map((c) =>
+          c._id === conversationId ? { ...c, unreadCount } : c,
+        ),
+      );
+    };
+
+    const handleReconnect = () => {
+      if (hasFetchedInitialRef.current) {
+        fetchConversations();
+      }
+    };
+
+    socket.on("online_users", handleOnlineUsers);
+    socket.on("newMessage", handleNewMessage);
+    socket.on("unreadCountUpdated", handleUnreadCountUpdated);
+    socket.on("connect", handleReconnect);
+
+    return () => {
+      socket.off("online_users", handleOnlineUsers);
+      socket.off("newMessage", handleNewMessage);
+      socket.off("unreadCountUpdated", handleUnreadCountUpdated);
+      socket.off("connect", handleReconnect);
+    };
+  }, [fetchConversations]);
 
   const handleLogout = async () => {
     await logout();
@@ -68,7 +187,7 @@ function Chat() {
         conversations={conversations}
         setConversations={setConversations}
         onlineUsers={onlineUsers}
-        setSelectedConversation={setSelectedConversation}
+        setSelectedConversation={handleSelectConversation}
       />
 
       <ChatWindow

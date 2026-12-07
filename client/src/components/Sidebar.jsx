@@ -249,15 +249,36 @@ const currentUserId = user?._id;
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-slate-100 truncate text-sm">
-                    {otherUser?.username}
-                  </p>
-                  <p className="text-xs text-slate-400 truncate">
-                    {lastMessages[
-                      conversation._id
-                    ] ||
-                      "No messages"}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-medium text-slate-100 truncate text-sm">
+                      {otherUser?.username}
+                    </p>
+                    {conversation.lastMessage?.createdAt && (
+                      <span className="text-[11px] text-slate-400 shrink-0">
+                        {new Date(
+                          conversation.lastMessage.createdAt
+                        ).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 mt-0.5">
+                    <p className="text-xs text-slate-400 truncate">
+                      {lastMessages[
+                        conversation._id
+                      ] ||
+                        "No messages"}
+                    </p>
+                    {(conversation.unreadCount || 0) > 0 && (
+                      <span className="min-w-5 h-5 px-1.5 rounded-full bg-emerald-500 text-white text-[11px] font-semibold flex items-center justify-center shrink-0">
+                        {conversation.unreadCount > 99
+                          ? "99+"
+                          : conversation.unreadCount}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             );

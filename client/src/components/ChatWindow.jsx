@@ -16,13 +16,19 @@ function ChatWindow({ selectedConversation, conversations, setConversations }) {
   const currentUserId = user?._id;
 
   useEffect(() => {
+    if (!selectedConversation?._id) return;
+
+    const conversationId = selectedConversation._id;
+
+    const handleReconnect = () => {
+      socket.emit("join_conversation", conversationId);
+    };
+
     const fetchMessages = async () => {
-      if (!selectedConversation) return;
-
       try {
-        socket.emit("join_conversation", selectedConversation._id);
+        socket.emit("join_conversation", conversationId);
 
-        const data = await getMessages(selectedConversation._id);
+        const data = await getMessages(conversationId);
 
         setMessages(data);
       } catch (error) {
@@ -31,10 +37,21 @@ function ChatWindow({ selectedConversation, conversations, setConversations }) {
     };
 
     fetchMessages();
+    socket.on("connect", handleReconnect);
+
+    return () => {
+      socket.off("connect", handleReconnect);
+    };
   }, [selectedConversation]);
 
   useEffect(() => {
+    const activeConversationId = selectedConversation?._id;
+
     const handleReceiveMessage = (message) => {
+      if (message.conversationId !== activeConversationId) {
+        return;
+      }
+
       setMessages((prev) => {
         if (prev.some((m) => m._id === message._id)) {
           return prev;
@@ -42,28 +59,35 @@ function ChatWindow({ selectedConversation, conversations, setConversations }) {
 
         return [...prev, message];
       });
+    };
 
-      setConversations((prev) =>
-        prev.map((conversation) => {
-          if (conversation._id !== message.conversationId) {
-            return conversation;
+    const handleMessageRead = ({ conversationId, readBy }) => {
+      if (conversationId !== activeConversationId) {
+        return;
+      }
+
+      setMessages((prev) =>
+        prev.map((msg) => {
+          const existingReadBy = msg.readBy || [];
+          if (existingReadBy.includes(readBy)) {
+            return msg;
           }
-
           return {
-            ...conversation,
-            lastMessage: message,
-            updatedAt: message.createdAt,
+            ...msg,
+            readBy: [...existingReadBy, readBy],
           };
         }),
       );
     };
 
     socket.on("receive_message", handleReceiveMessage);
+    socket.on("messageRead", handleMessageRead);
 
     return () => {
       socket.off("receive_message", handleReceiveMessage);
+      socket.off("messageRead", handleMessageRead);
     };
-  }, [setConversations]);
+  }, [selectedConversation?._id]);
 
   if (!selectedConversation) {
     return (

@@ -7,7 +7,8 @@ import { Server } from "socket.io";
 import helmet from "helmet";
 
 import connectDB from "./config/db.js";
-import mongoSanitize from "express-mongo-sanitize";
+// import mongoSanitize from "express-mongo-sanitize";
+import mongoSanitize from "@exortek/express-mongo-sanitize";
 import authRoutes from "./routes/authRoutes.js";
 import conversationRoutes from "./routes/conversationRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
@@ -38,7 +39,7 @@ app.use(
 
 app.use(express.json());
 app.use(mongoSanitize());
-connectDB();
+await connectDB();
 
 app.get("/", (req, res) => {
   res.send("Working");
@@ -65,13 +66,33 @@ io.use(socketAuth);
 
 const onlineUsers = new Map();
 
+const addOnlineUser = (userId, socketId) => {
+  if (!onlineUsers.has(userId)) {
+    onlineUsers.set(userId, new Set());
+  }
+  onlineUsers.get(userId).add(socketId);
+};
+
+const removeOnlineUser = (userId, socketId) => {
+  const sockets = onlineUsers.get(userId);
+  if (!sockets) return;
+
+  sockets.delete(socketId);
+  if (sockets.size === 0) {
+    onlineUsers.delete(userId);
+  }
+};
+
 io.on("connection", (socket) => {
+  const userId = socket.user._id.toString();
+
   console.log(
-    `✅ ${socket.user.username} connected (${socket.user._id})`
+    `✅ ${socket.user.username} connected (${userId}) [${socket.id}]`
   );
 
-  // Mark user online
-  onlineUsers.set(socket.user._id.toString(), socket.id);
+  // Mark user online across active sockets and join personal user room
+  addOnlineUser(userId, socket.id);
+  socket.join(userId);
 
   io.emit("online_users", Array.from(onlineUsers.keys()));
 
@@ -129,8 +150,8 @@ io.on("connection", (socket) => {
   /**
    * Disconnect
    */
-  socket.on("disconnect", () => {
-    onlineUsers.delete(socket.user._id.toString());
+  socket.on("disconnect", (reason) => {
+    removeOnlineUser(userId, socket.id);
 
     io.emit(
       "online_users",
@@ -138,7 +159,7 @@ io.on("connection", (socket) => {
     );
 
     console.log(
-      `❌ ${socket.user.username} disconnected`
+      `❌ ${socket.user.username} disconnected (${reason})`
     );
   });
 });

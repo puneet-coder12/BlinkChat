@@ -12,3 +12,11 @@ build/
 
 # Logs
 *.log
+
+# Private keys & credentials
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*
+*.secret*

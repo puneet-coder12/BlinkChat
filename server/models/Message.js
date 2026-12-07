@@ -40,11 +40,20 @@ const messageSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+
+    readBy: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    ],
   },
   {
     timestamps: true,
   },
 );
+
+messageSchema.index({ conversationId: 1, senderId: 1, readBy: 1 });
 
 const Message = mongoose.model("Message", messageSchema);
 

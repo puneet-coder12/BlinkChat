@@ -59,11 +59,20 @@ function MessageList({ messages }) {
             >
               <p>{decryptedMessages[message._id] || "Decrypting..."}</p>
 
-              <p className="text-xs mt-1 opacity-70 text-right">
-                {new Date(message.createdAt).toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
+              <p className="text-xs mt-1 opacity-70 text-right flex items-center justify-end gap-1">
+                <span>
+                  {new Date(message.createdAt).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </span>
+                {isMe && (
+                  <span>
+                    {message.readBy?.some((id) => id !== senderId)
+                      ? "✓✓"
+                      : "✓"}
+                  </span>
+                )}
               </p>
             </div>
           </div>

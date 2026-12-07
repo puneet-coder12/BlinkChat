@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import { logoutUser } from "../services/authServices";
 import socket from "../socket";
@@ -10,6 +10,7 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
 
   const [loading, setLoading] = useState(true);
+  const disconnectTimerRef = useRef(null);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -26,6 +27,30 @@ export const AuthProvider = ({ children }) => {
 
     checkAuth();
   }, []);
+
+  useEffect(() => {
+    if (disconnectTimerRef.current) {
+      clearTimeout(disconnectTimerRef.current);
+      disconnectTimerRef.current = null;
+    }
+
+    if (user?._id) {
+      if (!socket.active && !socket.connected) {
+        socket.connect();
+      }
+    } else if (socket.active || socket.connected) {
+      socket.disconnect();
+    }
+
+    return () => {
+      // Defer disconnect so React StrictMode's immediate remount does not abort an in-flight WebSocket handshake.
+      disconnectTimerRef.current = setTimeout(() => {
+        if (socket.active || socket.connected) {
+          socket.disconnect();
+        }
+      }, 0);
+    };
+  }, [user?._id]);
 
   const logout = async () => {
   try {
