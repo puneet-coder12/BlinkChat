@@ -19,6 +19,9 @@ export const AuthProvider = ({ children }) => {
 
         setUser(data.user);
       } catch (error) {
+        if (error.response?.status === 401) {
+          localStorage.removeItem("token");
+        }
         setUser(null);
       } finally {
         setLoading(false);
@@ -61,6 +64,7 @@ export const AuthProvider = ({ children }) => {
 
   socket.disconnect();
 
+  localStorage.removeItem("token");
   localStorage.removeItem("userId");
   localStorage.removeItem("username");
 

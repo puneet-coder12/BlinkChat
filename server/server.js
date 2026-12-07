@@ -22,6 +22,23 @@ dotenv.config();
 
 const app = express();
 
+// Trust Render/reverse proxy for secure cookies and rate limiting
+app.set("trust proxy", 1);
+
+const allowedOrigins = (process.env.CLIENT_URL || "")
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
+const corsOrigin = (origin, callback) => {
+  if (!origin) return callback(null, true);
+  const normalized = origin.replace(/\/+$/, "");
+  if (allowedOrigins.includes(normalized)) {
+    return callback(null, true);
+  }
+  return callback(new Error(`CORS blocked for origin: ${origin}`));
+};
+
 app.use(cookieParser());
 
 app.use(
@@ -32,7 +49,7 @@ app.use(
 
 app.use(
   cors({
-    origin: process.env.CLIENT_URL,
+    origin: corsOrigin,
     credentials: true,
   })
 );
@@ -54,7 +71,7 @@ const server = createServer(app);
 
 const io = new Server(server, {
   cors: {
-    origin: process.env.CLIENT_URL,
+    origin: corsOrigin,
     credentials: true,
   },
 });

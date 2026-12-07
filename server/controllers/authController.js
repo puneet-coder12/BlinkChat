@@ -1,8 +1,22 @@
 import User from "../models/User.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
+
+const isProduction = process.env.NODE_ENV === "production";
+
+const getCookieOptions = () => ({
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: isProduction ? "none" : "lax",
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+});
 
 const generateToken = (user) => {
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is not configured");
+  }
+
   return jwt.sign(
     {
       userId: user._id,
@@ -18,13 +32,15 @@ const generateToken = (user) => {
 const sendToken = (res, user) => {
   const token = generateToken(user);
 
-  res.cookie("token", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
+  res.cookie("token", token, getCookieOptions());
+
+  return token;
 };
+
+const isDatabaseError = (error) =>
+  mongoose.connection.readyState !== 1 ||
+  error?.name === "MongooseServerSelectionError" ||
+  error?.name === "MongoNetworkError";
 
 export const register = async (req, res) => {
   try {
@@ -47,40 +63,68 @@ export const register = async (req, res) => {
       });
     }
 
-    const existingUser =
-      await User.findOne({ email });
+    const normalizedEmail = email.toLowerCase().trim();
+
+    const existingUser = await User.findOne({ email: normalizedEmail });
 
     if (existingUser) {
-      return res.status(400).json({
-        message: "User already exists",
+      return res.status(409).json({
+        message: "Email is already registered",
       });
     }
 
-    const hashedPassword =
-      await bcrypt.hash(password, 10);
+    const existingUsername = await User.findOne({ username: username.trim() });
+
+    if (existingUsername) {
+      return res.status(409).json({
+        message: "Username is already taken",
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = await User.create({
-      username,
-      email,
+      username: username.trim(),
+      email: normalizedEmail,
       password: hashedPassword,
       publicKey,
     });
 
-    sendToken(res, user);
+    const token = sendToken(res, user);
 
     res.status(201).json({
       success: true,
+      token,
       user: {
+        _id: user._id,
         id: user._id,
         username: user.username,
         email: user.email,
+        publicKey: user.publicKey,
+        profilePic: user.profilePic,
       },
     });
   } catch (error) {
-    console.error(error);
+    console.error("Register error:", error.message);
+
+    if (error.code === 11000) {
+      const field = Object.keys(error.keyPattern || {})[0];
+      return res.status(409).json({
+        message:
+          field === "username"
+            ? "Username is already taken"
+            : "Email is already registered",
+      });
+    }
+
+    if (isDatabaseError(error)) {
+      return res.status(503).json({
+        message: "Database connection unavailable",
+      });
+    }
 
     res.status(500).json({
-      message: "Server Error",
+      message: "Internal server error",
     });
   }
 };
@@ -89,8 +133,13 @@ export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    const user =
-      await User.findOne({ email });
+    if (!email || !password) {
+      return res.status(400).json({
+        message: "Email and password are required",
+      });
+    }
+
+    const user = await User.findOne({ email: email.toLowerCase().trim() });
 
     if (!user) {
       return res.status(401).json({
@@ -98,11 +147,7 @@ export const login = async (req, res) => {
       });
     }
 
-    const isMatch =
-      await bcrypt.compare(
-        password,
-        user.password
-      );
+    const isMatch = await bcrypt.compare(password, user.password);
 
     if (!isMatch) {
       return res.status(401).json({
@@ -110,21 +155,31 @@ export const login = async (req, res) => {
       });
     }
 
-    sendToken(res, user);
+    const token = sendToken(res, user);
 
     res.status(200).json({
       success: true,
+      token,
       user: {
+        _id: user._id,
         id: user._id,
         username: user.username,
         email: user.email,
+        publicKey: user.publicKey,
+        profilePic: user.profilePic,
       },
     });
   } catch (error) {
-    console.error(error);
+    console.error("Login error:", error.message);
+
+    if (isDatabaseError(error)) {
+      return res.status(503).json({
+        message: "Database connection unavailable",
+      });
+    }
 
     res.status(500).json({
-      message: "Server Error",
+      message: "Internal server error",
     });
   }
 };
@@ -140,11 +195,8 @@ export const getMe = async (
 };
 
 export const logout = (req, res) => {
-  res.clearCookie("token", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-  });
+  const { maxAge: _maxAge, ...clearOptions } = getCookieOptions();
+  res.clearCookie("token", clearOptions);
 
   res.status(200).json({
     success: true,

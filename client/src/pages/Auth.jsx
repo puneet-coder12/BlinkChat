@@ -23,8 +23,10 @@ const Auth = () => {
   e.preventDefault();
 
   try {
+    let authResponse;
+
     if (isLogin) {
-      await loginUser({
+      authResponse = await loginUser({
         email,
         password,
       });
@@ -43,7 +45,7 @@ const Auth = () => {
         exportedPrivate
       );
 
-      await registerUser({
+      authResponse = await registerUser({
         username,
         email,
         password,
@@ -51,19 +53,24 @@ const Auth = () => {
       });
     }
 
-    // Verify authentication using the HttpOnly cookie
+    if (authResponse?.token) {
+      localStorage.setItem("token", authResponse.token);
+    }
+
+    // Verify authentication using the HttpOnly cookie / Bearer token
     const { data } = await axiosInstance.get("/auth/me");
 
     setUser(data.user);
 
     navigate("/chat");
   } catch (error) {
-    console.log(error);
+    console.error("Auth error:", error);
 
-    alert(
-      error.response?.data?.message ||
-      "Authentication Failed"
-    );
+    const errorMessage = !error.response
+      ? "Network or CORS error: unable to reach the server"
+      : error.response?.data?.message || "Authentication failed";
+
+    alert(errorMessage);
   }
 };
 
