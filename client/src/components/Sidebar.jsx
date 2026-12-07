@@ -234,13 +234,21 @@ const currentUserId = user?._id;
                 className="flex items-center gap-3 px-2 py-2.5 mb-1 rounded-lg cursor-pointer hover:bg-slate-800 transition"
               >
                 <div className="relative shrink-0">
-                  <div
-                    className={`w-11 h-11 rounded-full bg-gradient-to-br ${getAvatarColor(
-                      otherUser?._id || ""
-                    )} flex items-center justify-center text-white font-semibold`}
-                  >
-                    {getInitials(otherUser?.username)}
-                  </div>
+                  {otherUser?.profilePic ? (
+                    <img
+                      src={otherUser.profilePic}
+                      alt={otherUser.username || "User"}
+                      className="w-11 h-11 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      className={`w-11 h-11 rounded-full bg-gradient-to-br ${getAvatarColor(
+                        otherUser?._id || ""
+                      )} flex items-center justify-center text-white font-semibold`}
+                    >
+                      {getInitials(otherUser?.username)}
+                    </div>
+                  )}
                   <span
                     className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-slate-900 ${
                       isOnline ? "bg-emerald-400" : "bg-slate-600"

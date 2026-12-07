@@ -2,31 +2,61 @@ import Conversation from "../models/Conversation.js";
 import Message from "../models/Message.js";
 import { getIO } from "../socket/io.js";
 
+export const findOrCreateConversation = async (senderId, receiverId) => {
+  const sortedIds = [senderId.toString(), receiverId.toString()].sort();
+  const participantsKey = sortedIds.join(":");
+
+  let conversation = await Conversation.findOne({
+    $or: [
+      { participantsKey },
+      { participants: { $all: [senderId, receiverId], $size: 2 } },
+    ],
+  });
+
+  if (conversation) {
+    if (!conversation.participantsKey) {
+      conversation.participantsKey = participantsKey;
+      await conversation.save().catch(() => {});
+    }
+    return { conversation, created: false };
+  }
+
+  try {
+    conversation = await Conversation.create({
+      participants: sortedIds,
+      participantsKey,
+    });
+    return { conversation, created: true };
+  } catch (error) {
+    if (error.code === 11000) {
+      conversation = await Conversation.findOne({ participantsKey });
+      return { conversation, created: false };
+    }
+    throw error;
+  }
+};
+
 export const createConversation = async (req, res) => {
   try {
     const { receiverId } = req.body;
     const senderId = req.user._id;
 
-    let conversation = await Conversation.findOne({
-      participants: {
-        $all: [senderId, receiverId],
-      },
-    }).populate("participants", "username email profilePic publicKey");
-
-    if (conversation) {
-      return res.status(200).json(conversation);
+    if (!receiverId) {
+      return res.status(400).json({
+        message: "receiverId is required",
+      });
     }
 
-    conversation = await Conversation.create({
-      participants: [senderId, receiverId],
-    });
-
-    conversation = await Conversation.findById(conversation._id).populate(
-      "participants",
-      "username email profilePic publicKey",
+    const { conversation, created } = await findOrCreateConversation(
+      senderId,
+      receiverId,
     );
 
-    res.status(201).json(conversation);
+    const populatedConversation = await Conversation.findById(
+      conversation._id,
+    ).populate("participants", "username email profilePic publicKey");
+
+    res.status(created ? 201 : 200).json(populatedConversation);
   } catch (error) {
     console.error(error);
 

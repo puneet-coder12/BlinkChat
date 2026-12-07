@@ -88,6 +88,59 @@ function Chat() {
       setOnlineUsers(users);
     };
 
+    const handleNewConversation = (conversation) => {
+      if (!conversation?._id) return;
+
+      const lastMsg = conversation.lastMessage;
+      const lastMsgSenderId =
+        typeof lastMsg?.senderId === "string"
+          ? lastMsg.senderId
+          : lastMsg?.senderId?._id;
+      const isFromMe = lastMsgSenderId === userIdRef.current;
+      const isViewingConversation =
+        selectedConversationIdRef.current === conversation._id;
+
+      if (lastMsg?._id) {
+        processedMessageIdsRef.current.add(lastMsg._id);
+      }
+
+      if (!isFromMe && isViewingConversation) {
+        markConversationAsRead(conversation._id).catch((err) => {
+          console.error("Failed to mark new active conversation as read:", err);
+        });
+      }
+
+      conversationIdsRef.current.add(conversation._id);
+
+      setConversations((prev) => {
+        const existing = prev.find((c) => c._id === conversation._id);
+        const remaining = prev.filter((c) => c._id !== conversation._id);
+
+        if (existing) {
+          return [
+            {
+              ...existing,
+              ...conversation,
+              unreadCount: isViewingConversation
+                ? 0
+                : existing.unreadCount || conversation.unreadCount || 0,
+            },
+            ...remaining,
+          ];
+        }
+
+        return [
+          {
+            ...conversation,
+            unreadCount: isViewingConversation
+              ? 0
+              : conversation.unreadCount || 0,
+          },
+          ...remaining,
+        ];
+      });
+    };
+
     const handleNewMessage = (message) => {
       const senderId =
         typeof message.senderId === "string"
@@ -156,12 +209,14 @@ function Chat() {
     };
 
     socket.on("online_users", handleOnlineUsers);
+    socket.on("newConversation", handleNewConversation);
     socket.on("newMessage", handleNewMessage);
     socket.on("unreadCountUpdated", handleUnreadCountUpdated);
     socket.on("connect", handleReconnect);
 
     return () => {
       socket.off("online_users", handleOnlineUsers);
+      socket.off("newConversation", handleNewConversation);
       socket.off("newMessage", handleNewMessage);
       socket.off("unreadCountUpdated", handleUnreadCountUpdated);
       socket.off("connect", handleReconnect);

@@ -10,6 +10,12 @@ const conversationSchema = new mongoose.Schema(
       },
     ],
 
+    participantsKey: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
+
     lastMessage: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Message",
@@ -20,6 +26,8 @@ const conversationSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+conversationSchema.index({ participants: 1, updatedAt: -1 });
 
 const Conversation = mongoose.model(
   "Conversation",
