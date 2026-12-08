@@ -1,5 +1,5 @@
 // Sidebar.jsx
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { searchUsers } from "../services/userService";
 import {
@@ -39,6 +39,9 @@ const Sidebar = ({
   const [query, setQuery] = useState("");
 
   const [users, setUsers] = useState([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const searchRequestIdRef = useRef(0);
 
   const [lastMessages, setLastMessages] =
     useState({});
@@ -70,6 +73,8 @@ const currentUserId = user?._id;
 
       setQuery("");
       setUsers([]);
+      setIsSearching(false);
+      setHasSearched(false);
     } catch (error) {
       console.log(error);
     }
@@ -91,25 +96,55 @@ const currentUserId = user?._id;
   //   fetchConversations();
   // }, []);
 
+  const handleQueryChange = (e) => {
+    const nextQuery = e.target.value;
+    setQuery(nextQuery);
+
+    if (!nextQuery.trim()) {
+      searchRequestIdRef.current += 1;
+      setUsers([]);
+      setIsSearching(false);
+      setHasSearched(false);
+    } else {
+      setIsSearching(true);
+      setHasSearched(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchUsers =
-      async () => {
-        if (!query.trim()) {
-          setUsers([]);
+    const trimmedQuery = query.trim();
+    if (!trimmedQuery) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const requestId = ++searchRequestIdRef.current;
+
+    const timer = setTimeout(async () => {
+      try {
+        const data = await searchUsers(trimmedQuery, controller.signal);
+        if (requestId !== searchRequestIdRef.current) return;
+
+        setUsers(data);
+        setHasSearched(true);
+        setIsSearching(false);
+      } catch (error) {
+        if (error?.name === "CanceledError" || error?.code === "ERR_CANCELED") {
           return;
         }
+        if (requestId !== searchRequestIdRef.current) return;
 
-        try {
-          const data =
-            await searchUsers(query);
+        console.log(error);
+        setUsers([]);
+        setHasSearched(true);
+        setIsSearching(false);
+      }
+    }, 300);
 
-          setUsers(data);
-        } catch (error) {
-          console.log(error);
-        }
-      };
-
-    fetchUsers();
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [query]);
 
   // Decrypt last message preview
@@ -174,38 +209,52 @@ const currentUserId = user?._id;
           </svg>
           <input
             type="text"
-            placeholder="Search users..."
+            placeholder="Search users by username..."
             value={query}
-            onChange={(e) =>
-              setQuery(e.target.value)
-            }
+            onChange={handleQueryChange}
             className="w-full bg-slate-800 text-slate-100 placeholder-slate-500 text-sm rounded-full pl-9 pr-3 py-2.5 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
           />
         </div>
 
         {/* Search results */}
-        {users.length > 0 && (
+        {query.trim() && (
           <div className="mt-2 bg-slate-800 rounded-lg border border-slate-700 overflow-y-auto max-h-60 shadow-lg">
-            {users.map((foundUser) => (
-              <div
-                key={foundUser._id}
-                onClick={() =>
-                  handleUserClick(foundUser._id)
-                }
-                className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-slate-700 transition"
-              >
+            {isSearching ? (
+              <p className="px-3 py-2.5 text-sm text-slate-400">
+                Searching...
+              </p>
+            ) : users.length > 0 ? (
+              users.map((foundUser) => (
                 <div
-                  className={`w-8 h-8 shrink-0 rounded-full bg-gradient-to-br ${getAvatarColor(
-                    foundUser._id
-                  )} flex items-center justify-center text-white text-xs font-semibold`}
+                  key={foundUser._id}
+                  onClick={() => handleUserClick(foundUser._id)}
+                  className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-slate-700 transition"
                 >
-                  {getInitials(foundUser.username)}
+                  {foundUser.profilePic ? (
+                    <img
+                      src={foundUser.profilePic}
+                      alt={foundUser.username}
+                      className="w-8 h-8 shrink-0 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      className={`w-8 h-8 shrink-0 rounded-full bg-gradient-to-br ${getAvatarColor(
+                        foundUser._id
+                      )} flex items-center justify-center text-white text-xs font-semibold`}
+                    >
+                      {getInitials(foundUser.username)}
+                    </div>
+                  )}
+                  <span className="text-sm text-slate-100 truncate">
+                    {foundUser.username}
+                  </span>
                 </div>
-                <span className="text-sm text-slate-100 truncate">
-                  {foundUser.username}
-                </span>
-              </div>
-            ))}
+              ))
+            ) : hasSearched ? (
+              <p className="px-3 py-2.5 text-sm text-slate-400">
+                No users found
+              </p>
+            ) : null}
           </div>
         )}
       </div>
