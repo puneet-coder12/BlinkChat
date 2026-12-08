@@ -52,21 +52,21 @@ function MessageInput({ selectedConversation, setMessages }) {
   };
 
   return (
-    <div className="border-t p-4 flex gap-2">
+    <div className="flex items-end gap-2 w-full">
       <textarea
         rows={1}
         value={content}
         onChange={(e) => setContent(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="Type message..."
-        className="border p-2 flex-1 resize-none"
+        className="border border-slate-300 rounded-xl px-3 py-2.5 text-sm sm:text-base flex-1 min-w-0 max-h-32 resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500"
       />
 
       <button
         type="button"
         onClick={handleSend}
         disabled={isSending}
-        className="bg-black text-white px-4 rounded disabled:opacity-50"
+        className="bg-black hover:bg-slate-800 active:bg-slate-900 text-white px-4 py-2.5 min-h-[42px] rounded-xl text-sm font-medium shrink-0 disabled:opacity-50 transition"
       >
         Send
       </button>

@@ -75,12 +75,12 @@ const Auth = () => {
 };
 
   return (
-    <div className="h-screen flex justify-center items-center">
+    <div className="min-h-[100dvh] w-full flex justify-center items-center px-4 py-6 bg-slate-50">
       <form
         onSubmit={handleSubmit}
-        className="max-w-96 w-full text-center border border-gray-300/60 rounded-2xl px-8 bg-white py-8"
+        className="max-w-96 w-full text-center border border-gray-300/60 rounded-2xl px-5 sm:px-8 bg-white py-6 sm:py-8 shadow-sm"
       >
-        <h1 className="text-gray-900 text-3xl font-medium">
+        <h1 className="text-gray-900 text-2xl sm:text-3xl font-medium">
           {isLogin ? "Login" : "Register"}
         </h1>
 
@@ -91,7 +91,7 @@ const Auth = () => {
         </p>
 
         {/* Email */}
-        <div className="flex items-center w-full mt-8 bg-white border border-gray-300/80 h-12 rounded-full overflow-hidden pl-6 gap-2">
+        <div className="flex items-center w-full mt-6 sm:mt-8 bg-white border border-gray-300/80 h-12 rounded-full overflow-hidden pl-5 pr-4 gap-2">
           <svg
             width="16"
             height="11"
@@ -110,7 +110,7 @@ const Auth = () => {
           <input
             type="email"
             placeholder="Email"
-            className="bg-transparent text-gray-500 placeholder-gray-500 outline-none text-sm w-full h-full"
+            className="bg-transparent text-gray-500 placeholder-gray-500 outline-none text-sm w-full min-w-0 h-full"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -138,7 +138,7 @@ const Auth = () => {
             <input
               type="text"
               placeholder="Username"
-              className="bg-transparent text-gray-500 placeholder-gray-500 outline-none text-sm w-full h-full"
+              className="bg-transparent text-gray-500 placeholder-gray-500 outline-none text-sm w-full min-w-0 h-full"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
@@ -164,7 +164,7 @@ const Auth = () => {
           <input
             type="password"
             placeholder="Password"
-            className="bg-transparent text-gray-500 placeholder-gray-500 outline-none text-sm w-full h-full"
+            className="bg-transparent text-gray-500 placeholder-gray-500 outline-none text-sm w-full min-w-0 h-full"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required

@@ -229,27 +229,34 @@ function Chat() {
   };
 
   return (
-    <div className="h-screen flex relative">
-      {/* Logout Button */}
-      <button
-        onClick={handleLogout}
-        className="absolute top-4 right-4 z-50 bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg shadow"
+    <div className="h-[100dvh] w-full flex overflow-hidden relative bg-slate-900">
+      <div
+        className={`${
+          selectedConversation ? "hidden md:flex" : "flex"
+        } w-full md:w-72 lg:w-80 xl:w-96 shrink-0 h-full min-w-0`}
       >
-        Logout
-      </button>
+        <Sidebar
+          conversations={conversations}
+          setConversations={setConversations}
+          onlineUsers={onlineUsers}
+          selectedConversation={selectedConversation}
+          setSelectedConversation={handleSelectConversation}
+          onLogout={handleLogout}
+        />
+      </div>
 
-      <Sidebar
-        conversations={conversations}
-        setConversations={setConversations}
-        onlineUsers={onlineUsers}
-        setSelectedConversation={handleSelectConversation}
-      />
-
-      <ChatWindow
-        selectedConversation={selectedConversation}
-        conversations={conversations}
-        setConversations={setConversations}
-      />
+      <div
+        className={`${
+          selectedConversation ? "flex" : "hidden md:flex"
+        } flex-1 min-w-0 h-full`}
+      >
+        <ChatWindow
+          selectedConversation={selectedConversation}
+          conversations={conversations}
+          setConversations={setConversations}
+          onBack={() => setSelectedConversation(null)}
+        />
+      </div>
     </div>
   );
 }

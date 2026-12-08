@@ -6,7 +6,7 @@ function ProtectedRoute({ children }) {
 console.log({ user, loading });
   if (loading) {
     return (
-      <div className="h-screen flex items-center justify-center">
+      <div className="min-h-[100dvh] flex items-center justify-center px-4">
         Loading...
       </div>
     );

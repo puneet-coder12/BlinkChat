@@ -30,8 +30,10 @@ const getAvatarColor = (id = "") => {
 const Sidebar = ({
   conversations,
   setConversations,
+  selectedConversation,
   setSelectedConversation,
   onlineUsers,
+  onLogout,
 }) => {
 
   const [query, setQuery] = useState("");
@@ -138,12 +140,23 @@ const currentUserId = user?._id;
 }, [conversations, user]);
 
   return (
-    <div className="w-80 h-full flex flex-col bg-slate-900 border-r border-slate-800">
+    <div className="w-full h-full flex flex-col bg-slate-900 border-r border-slate-800 min-w-0">
       {/* Header */}
-      <div className="px-4 pt-5 pb-3">
-        <h2 className="text-lg font-bold text-white tracking-tight mb-3">
-          Messages
-        </h2>
+      <div className="px-4 pt-4 sm:pt-5 pb-3 shrink-0">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <h2 className="text-lg font-bold text-white tracking-tight truncate">
+            Messages
+          </h2>
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="bg-red-500 hover:bg-red-600 active:bg-red-700 text-white text-xs sm:text-sm font-medium px-3 py-1.5 min-h-[36px] rounded-lg shadow-sm transition shrink-0"
+            >
+              Logout
+            </button>
+          )}
+        </div>
 
         <div className="relative">
           <svg
@@ -172,7 +185,7 @@ const currentUserId = user?._id;
 
         {/* Search results */}
         {users.length > 0 && (
-          <div className="mt-2 bg-slate-800 rounded-lg border border-slate-700 overflow-hidden shadow-lg">
+          <div className="mt-2 bg-slate-800 rounded-lg border border-slate-700 overflow-y-auto max-h-60 shadow-lg">
             {users.map((foundUser) => (
               <div
                 key={foundUser._id}
@@ -223,6 +236,8 @@ const currentUserId = user?._id;
                 otherUser?._id
               );
 
+            const isSelected = selectedConversation?._id === conversation._id;
+
             return (
               <div
                 key={conversation._id}
@@ -231,7 +246,11 @@ const currentUserId = user?._id;
                     conversation
                   )
                 }
-                className="flex items-center gap-3 px-2 py-2.5 mb-1 rounded-lg cursor-pointer hover:bg-slate-800 transition"
+                className={`flex items-center gap-3 px-2.5 py-2.5 min-h-[56px] mb-1 rounded-lg cursor-pointer transition ${
+                  isSelected
+                    ? "bg-slate-800"
+                    : "hover:bg-slate-800/80 active:bg-slate-800"
+                }`}
               >
                 <div className="relative shrink-0">
                   {otherUser?.profilePic ? (

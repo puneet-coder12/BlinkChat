@@ -10,7 +10,7 @@ import { getMessages } from "../services/messageService";
 // Presentational helper only — no functional impact
 const getInitials = (name = "") => name.trim().charAt(0).toUpperCase() || "?";
 
-function ChatWindow({ selectedConversation, conversations, setConversations }) {
+function ChatWindow({ selectedConversation, conversations, setConversations, onBack }) {
   const [messages, setMessages] = useState([]);
   const { user } = useAuth();
   const currentUserId = user?._id;
@@ -91,7 +91,7 @@ function ChatWindow({ selectedConversation, conversations, setConversations }) {
 
   if (!selectedConversation) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center gap-2 bg-slate-50 text-slate-400">
+      <div className="flex-1 min-w-0 flex flex-col items-center justify-center gap-2 bg-slate-50 text-slate-400 px-6 text-center">
         <svg
           className="w-12 h-12"
           fill="none"
@@ -115,24 +115,54 @@ function ChatWindow({ selectedConversation, conversations, setConversations }) {
   );
 
   return (
-    <div className="flex-1 flex flex-col bg-white h-full">
+    <div className="flex-1 min-w-0 flex flex-col bg-white h-full overflow-hidden">
       {/* Header */}
-      <div className="flex items-center gap-3 px-5 py-3.5 border-b border-slate-200 bg-white">
-        <div className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center text-white text-sm font-semibold shrink-0">
-          {getInitials(otherUser?.username)}
-        </div>
-        <p className="font-semibold text-slate-800 text-sm truncate">
+      <div className="flex items-center gap-2.5 sm:gap-3 px-3 sm:px-5 py-3 border-b border-slate-200 bg-white shrink-0">
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Back to conversations"
+            className="md:hidden p-2 -ml-1 rounded-lg text-slate-600 hover:bg-slate-100 active:bg-slate-200 min-w-[40px] min-h-[40px] flex items-center justify-center shrink-0 transition"
+          >
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M15 19l-7-7 7-7"
+              />
+            </svg>
+          </button>
+        )}
+        {otherUser?.profilePic ? (
+          <img
+            src={otherUser.profilePic}
+            alt={otherUser.username || "User"}
+            className="w-9 h-9 rounded-full object-cover shrink-0"
+          />
+        ) : (
+          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center text-white text-sm font-semibold shrink-0">
+            {getInitials(otherUser?.username)}
+          </div>
+        )}
+        <p className="font-semibold text-slate-800 text-sm sm:text-base truncate min-w-0">
           {otherUser?.username || "Conversation"}
         </p>
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto bg-slate-50 px-4 py-3">
+      <div className="flex-1 min-h-0 overflow-y-auto bg-slate-50 px-2 sm:px-4 py-3">
         <MessageList messages={messages} />
       </div>
 
       {/* Composer */}
-      <div className="border-t border-slate-200 bg-white p-3">
+      <div className="shrink-0 border-t border-slate-200 bg-white p-2 sm:p-3">
         <MessageInput
           selectedConversation={selectedConversation}
           setMessages={setMessages}

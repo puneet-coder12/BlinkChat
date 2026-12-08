@@ -38,7 +38,7 @@ function MessageList({ messages }) {
   }, [messages]);
 
   return (
-    <div className="flex-1 p-4 overflow-y-auto">
+    <div className="flex flex-col gap-1 px-1 sm:px-2">
       {messages.map((message) => {
         const senderId =
           typeof message.senderId === "string"
@@ -50,16 +50,20 @@ function MessageList({ messages }) {
         return (
           <div
             key={message._id}
-            className={`flex mb-2 ${isMe ? "justify-end" : "justify-start"}`}
+            className={`flex mb-1.5 ${isMe ? "justify-end" : "justify-start"}`}
           >
             <div
-              className={`px-4 py-2 rounded-lg max-w-xs ${
-                isMe ? "bg-blue-500 text-white" : "bg-gray-200"
+              className={`px-3.5 py-2 rounded-2xl max-w-[82%] sm:max-w-[75%] md:max-w-[68%] lg:max-w-md min-w-0 ${
+                isMe
+                  ? "bg-blue-500 text-white"
+                  : "bg-gray-200 text-slate-900"
               }`}
             >
-              <p>{decryptedMessages[message._id] || "Decrypting..."}</p>
+              <p className="text-sm sm:text-[15px] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                {decryptedMessages[message._id] || "Decrypting..."}
+              </p>
 
-              <p className="text-xs mt-1 opacity-70 text-right flex items-center justify-end gap-1">
+              <p className="text-[11px] mt-1 opacity-75 text-right flex items-center justify-end gap-1">
                 <span>
                   {new Date(message.createdAt).toLocaleTimeString([], {
                     hour: "2-digit",
